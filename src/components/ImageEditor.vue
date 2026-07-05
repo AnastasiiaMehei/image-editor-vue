@@ -82,7 +82,7 @@ import { useFilterHandlers } from '../composables/useFilterHandlers'
 import { useImageLoader } from '../composables/useImageLoader'
 import { useCropManagement } from '../composables/useCropManagement'
 import { DEFAULT_FILTERS, getDefaultFilters } from '../composables/constants'
-import { downloadBlob, buildEditDocument } from '../lib/imageUtils'
+import { downloadBlob, buildEditDocument, buildReplayOperations } from '../lib/imageUtils'
 import PreviewCanvas from './PreviewCanvas.vue'
 import ControlsPanel from './ControlsPanel.vue'
 import ExportPanel from './ExportPanel.vue'
@@ -181,7 +181,7 @@ function downloadJSON() {
       width: imageMetadata.value.width,
       height: imageMetadata.value.height
     },
-    [store.current]
+    buildReplayOperations(store.history)
   )
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   downloadBlob(blob, 'operations.json')

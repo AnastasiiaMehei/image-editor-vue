@@ -80,4 +80,4 @@ All edits remain non-destructive. The original image is never modified. Operatio
 - Reset handling: there is both a full reset to the original image and a filter-only reset that clears adjustment values without losing the current loaded image.
 - Bonus attempted: added extra filters beyond the required three, and operations can be exported as JSON so the same filters and crop can be replayed on the original image.
 
-# vue-image-editor
+# image-editor-vue

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { buildEditDocument, createCroppedImageUrl, getImageMetadata } from './imageUtils'
+import { buildEditDocument, buildReplayOperations, createCroppedImageUrl, getImageMetadata } from './imageUtils'
 
 class MockCanvasContext {
   drawImage: ReturnType<typeof vi.fn> = vi.fn()
@@ -62,6 +62,58 @@ describe('imageUtils', () => {
       source: { name: 'edited-image.png', width: 800, height: 600 },
       operations: [{ brightness: 120 }]
     })
+  })
+
+  it('creates a replayable operation list from sequential editor states', () => {
+    const operations = buildReplayOperations([
+      {
+        brightness: 100,
+        contrast: 100,
+        saturation: 100,
+        grayscale: 0,
+        sepia: 0,
+        blur: 0,
+        invert: 0,
+        opacity: 100,
+        hueRotate: 0,
+        brightnessFilter: 100,
+        crop: null,
+        imageDataUrl: null
+      },
+      {
+        brightness: 120,
+        contrast: 90,
+        saturation: 100,
+        grayscale: 0,
+        sepia: 0,
+        blur: 0,
+        invert: 0,
+        opacity: 100,
+        hueRotate: 0,
+        brightnessFilter: 100,
+        crop: null,
+        imageDataUrl: null
+      },
+      {
+        brightness: 120,
+        contrast: 90,
+        saturation: 100,
+        grayscale: 0,
+        sepia: 0,
+        blur: 0,
+        invert: 0,
+        opacity: 100,
+        hueRotate: 0,
+        brightnessFilter: 100,
+        crop: { x: 10, y: 20, width: 30, height: 40 },
+        imageDataUrl: 'data:image/png;base64,cropped'
+      }
+    ])
+
+    expect(operations).toEqual([
+      { type: 'filters', values: { brightness: 120, contrast: 90 } },
+      { type: 'crop', crop: { x: 10, y: 20, width: 30, height: 40 } }
+    ])
   })
 
   it('creates a cropped image data URL from the source image', async () => {

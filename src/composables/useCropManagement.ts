@@ -39,7 +39,7 @@ export function useCropManagement(displayImageUrl: Ref<string | null>) {
 
     const nextImageUrl = await createCroppedImageUrl(displayImageUrl.value, data)
     displayImageUrl.value = nextImageUrl
-    store.updateOps({ crop: null, imageDataUrl: nextImageUrl })
+    store.updateOps({ crop: data, imageDataUrl: nextImageUrl })
     cropData.value = null
     cropActive.value = false
     pendingCropData.value = null

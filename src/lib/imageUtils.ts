@@ -61,6 +61,43 @@ export function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url)
 }
 
+const FILTER_KEYS = [
+  'brightness',
+  'contrast',
+  'saturation',
+  'grayscale',
+  'sepia',
+  'blur',
+  'invert',
+  'opacity',
+  'hueRotate',
+  'brightnessFilter'
+] as const
+
+export function buildReplayOperations(history: Array<Record<string, any>>) {
+  const operations: Array<Record<string, any>> = []
+
+  history.slice(1).forEach((entry, index) => {
+    const previous = history[index]
+    const changedFilters = FILTER_KEYS.reduce<Record<string, number>>((acc, key) => {
+      if (previous?.[key] !== entry?.[key]) {
+        acc[key] = entry[key]
+      }
+      return acc
+    }, {})
+
+    if (Object.keys(changedFilters).length > 0) {
+      operations.push({ type: 'filters', values: changedFilters })
+    }
+
+    if (entry?.crop && (previous?.crop !== entry?.crop || previous?.imageDataUrl !== entry?.imageDataUrl)) {
+      operations.push({ type: 'crop', crop: entry.crop })
+    }
+  })
+
+  return operations
+}
+
 export function buildEditDocument(meta: { name: string; width: number; height: number }, operations: any[]) {
   return {
     version: '1',
