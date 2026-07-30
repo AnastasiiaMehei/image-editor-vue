@@ -37,6 +37,24 @@ describe('useEditor store', () => {
     expect(store.current.contrast).toBe(100)
   })
 
+  it('keeps decomposed operations in history instead of full snapshots', () => {
+    const store = useEditor()
+    const dataUrl = 'data:image/png;base64,abc123'
+
+    store.setOriginal(dataUrl)
+    store.updateOps({ brightness: 120, contrast: 90 })
+    store.updateOps({ crop: { x: 10, y: 20, width: 30, height: 40 }, imageDataUrl: 'data:image/png;base64,cropped' })
+
+    expect(store.history).toEqual([
+      { type: 'set-original', imageDataUrl: dataUrl },
+      { type: 'filters', values: { brightness: 120, contrast: 90 } },
+      { type: 'crop', crop: { x: 10, y: 20, width: 30, height: 40 }, imageDataUrl: 'data:image/png;base64,cropped' }
+    ])
+    expect(store.current.brightness).toBe(120)
+    expect(store.current.contrast).toBe(90)
+    expect(store.current.crop).toEqual({ x: 10, y: 20, width: 30, height: 40 })
+  })
+
   it('adds history entries for updates and supports undo/redo', () => {
     const store = useEditor()
     store.setOriginal('data:image/png;base64,abc123')

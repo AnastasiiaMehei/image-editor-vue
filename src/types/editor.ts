@@ -15,25 +15,23 @@ export interface FilterParams {
   invert: number
   opacity: number
   hueRotate: number
-  dropShadow: number
   brightnessFilter: number
 }
 
-export type Op = {
-  brightness: number
-  contrast: number
-  saturation: number
-  grayscale?: number
-  sepia?: number
-  blur?: number
-  invert?: number
-  opacity?: number
-  hueRotate?: number
-  dropShadow?: number
-  brightnessFilter?: number
-  crop?: CropRect | null
-  imageDataUrl?: string | null
+export interface EditorSnapshot extends FilterParams {
+  crop: CropRect | null
+  imageDataUrl: string | null
 }
+
+export type ReplayOperation =
+  | { type: 'filters'; values: Partial<FilterParams> }
+  | { type: 'crop'; crop: CropRect | null }
+
+export type EditorHistoryEntry =
+  | { type: 'set-original'; imageDataUrl: string | null }
+  | { type: 'filters'; values: Partial<FilterParams> }
+  | { type: 'crop'; crop: CropRect | null; imageDataUrl: string | null }
+  | { type: 'image'; imageDataUrl: string | null }
 
 export interface EditDocument {
   version: '1'
@@ -42,5 +40,5 @@ export interface EditDocument {
     width: number
     height: number
   }
-  operations: Op[]
+  operations: ReplayOperation[]
 }

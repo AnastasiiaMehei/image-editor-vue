@@ -1,6 +1,7 @@
 <template>
   <div class="preview" ref="previewRef">
-    <canvas class="preview__canvas" ref="canvasRef" />
+    <img v-if="sourceImageUrl" ref="imageRef" class="preview__canvas" :src="sourceImageUrl" :style="previewStyle" />
+    <canvas v-else class="preview__canvas" ref="canvasRef" />
     <div
       v-if="cropActive && cropRect"
       class="preview__crop-overlay"
@@ -22,19 +23,7 @@
 <script lang="ts">
 import { defineComponent, ref, onMounted, watch, PropType, computed, toRef } from 'vue'
 import { clampCropRect, getDefaultCropRect } from '../lib/cropUtils'
-
-export interface FilterParams {
-  brightness: number
-  contrast: number
-  saturation: number
-  grayscale: number
-  sepia: number
-  blur: number
-  invert: number
-  opacity: number
-  hueRotate: number
-  brightnessFilter: number
-}
+import type { FilterParams } from '../types/editor'
 
 export interface CropData {
   x: number
@@ -65,9 +54,35 @@ export default defineComponent({
   emits: ['render-complete', 'crop-change'],
   setup(props, { emit }) {
     const canvasRef = ref<HTMLCanvasElement | null>(null)
+    const imageRef = ref<HTMLImageElement | null>(null)
     const previewRef = ref<HTMLDivElement | null>(null)
     let sourceImg: HTMLImageElement | null = null
     const cropRect = ref<CropData | null>(null)
+    let renderFrameId: number | null = null
+
+    const previewStyle = computed(() => {
+      const f = props.filters
+      const b = f.brightness / 100
+      const c = f.contrast / 100
+      const s = f.saturation / 100
+      const g = f.grayscale / 100
+      const se = f.sepia / 100
+      const blur = f.blur
+      const inv = f.invert / 100
+      const opacity = f.opacity / 100
+      const hue = f.hueRotate
+      const brighten = f.brightnessFilter / 100
+
+      return {
+        filter: `brightness(${b * brighten}) contrast(${c}) saturate(${s}) grayscale(${g}) sepia(${se}) blur(${blur}px) invert(${inv}) opacity(${opacity}) hue-rotate(${hue}deg)`,
+        display: 'block' as const,
+        maxWidth: '100%',
+        maxHeight: 'calc(100vh - 250px)',
+        width: 'auto',
+        height: 'auto',
+        objectFit: 'contain' as const
+      }
+    })
     const cropActive = toRef(props, 'cropActive')
     const dragState = ref<{ handle: string | null; startX: number; startY: number; rect: CropData | null }>({ handle: null, startX: 0, startY: 0, rect: null })
     const handles = [
@@ -83,14 +98,12 @@ export default defineComponent({
 
     function clearPreview() {
       const canvas = canvasRef.value
-      if (!canvas) return
-
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      canvas.width = 0
-      canvas.height = 0
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height)
+        }
+      }
       cropRect.value = null
     }
 
@@ -108,7 +121,6 @@ export default defineComponent({
         img.crossOrigin = 'anonymous'
         img.onload = () => {
           sourceImg = img
-          renderPreview()
           resolve()
         }
         img.src = props.sourceImageUrl
@@ -116,15 +128,16 @@ export default defineComponent({
     }
 
     const overlayStyle = computed(() => {
-      if (!cropRect.value || !canvasRef.value || !previewRef.value) return {}
-      const canvasRect = canvasRef.value.getBoundingClientRect()
+      const target = imageRef.value ?? canvasRef.value
+      if (!cropRect.value || !target || !previewRef.value || !sourceImg) return {}
+      const targetRect = target.getBoundingClientRect()
       const previewRect = previewRef.value.getBoundingClientRect()
-      const scaleX = canvasRect.width / (canvasRef.value.width || 1)
-      const scaleY = canvasRect.height / (canvasRef.value.height || 1)
+      const scaleX = targetRect.width / (sourceImg.naturalWidth || 1)
+      const scaleY = targetRect.height / (sourceImg.naturalHeight || 1)
       const rect = cropRect.value
       return {
-        left: `${(canvasRect.left - previewRect.left) + rect.x * scaleX}px`,
-        top: `${(canvasRect.top - previewRect.top) + rect.y * scaleY}px`,
+        left: `${(targetRect.left - previewRect.left) + rect.x * scaleX}px`,
+        top: `${(targetRect.top - previewRect.top) + rect.y * scaleY}px`,
         width: `${rect.width * scaleX}px`,
         height: `${rect.height * scaleY}px`
       }
@@ -137,44 +150,13 @@ export default defineComponent({
       emit('crop-change', rect)
     }
 
-    function renderPreview() {
-      const canvas = canvasRef.value
-      if (!canvas) return
+    function scheduleRender() {
+      if (renderFrameId !== null) return
 
-      if (!props.sourceImageUrl || !sourceImg) {
-        clearPreview()
-        return
-      }
-
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-
-      const f = props.filters
-      const b = f.brightness / 100
-      const c = f.contrast / 100
-      const s = f.saturation / 100
-      const g = f.grayscale / 100
-      const se = f.sepia / 100
-      const blur = f.blur
-      const inv = f.invert / 100
-      const opacity = f.opacity / 100
-      const hue = f.hueRotate
-      const brighten = f.brightnessFilter / 100
-      const filterValue = `brightness(${b * brighten}) contrast(${c}) saturate(${s}) grayscale(${g}) sepia(${se}) blur(${blur}px) invert(${inv}) opacity(${opacity}) hue-rotate(${hue}deg)`
-
-      canvas.width = sourceImg.naturalWidth
-      canvas.height = sourceImg.naturalHeight
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.filter = filterValue
-
-      if (props.crop && !props.cropActive) {
-        ctx.drawImage(sourceImg, props.crop.x, props.crop.y, props.crop.width, props.crop.height, 0, 0, props.crop.width, props.crop.height)
-      } else {
-        ctx.drawImage(sourceImg, 0, 0)
-      }
-
-      ctx.filter = 'none'
-      emit('render-complete')
+      renderFrameId = requestAnimationFrame(() => {
+        renderFrameId = null
+        emit('render-complete')
+      })
     }
 
     watch(
@@ -195,15 +177,15 @@ export default defineComponent({
       () => [props.cropActive, props.crop],
       () => {
         if (props.cropActive) {
-        if (!props.crop && sourceImg) {
-          setDefaultCropRect()
-        } else if (props.crop) {
-          cropRect.value = { ...props.crop }
+          if (!props.crop && sourceImg) {
+            setDefaultCropRect()
+          } else if (props.crop) {
+            cropRect.value = { ...props.crop }
+          }
+        } else {
+          cropRect.value = null
         }
-      } else {
-        cropRect.value = null
-      }
-      renderPreview()
+        scheduleRender()
       },
       { deep: true }
     )
@@ -211,19 +193,19 @@ export default defineComponent({
     watch(
       () => props.filters,
       () => {
-        requestAnimationFrame(() => renderPreview())
+        scheduleRender()
       },
       { deep: true }
     )
 
     function getPointerPosition(event: PointerEvent) {
-      const canvas = canvasRef.value
-      if (!canvas) return null
-      const rect = canvas.getBoundingClientRect()
+      const target = imageRef.value ?? canvasRef.value
+      if (!target || !sourceImg) return null
+      const rect = target.getBoundingClientRect()
       const x = event.clientX - rect.left
       const y = event.clientY - rect.top
-      const scaleX = (canvas.width || 1) / rect.width
-      const scaleY = (canvas.height || 1) / rect.height
+      const scaleX = (sourceImg.naturalWidth || 1) / rect.width
+      const scaleY = (sourceImg.naturalHeight || 1) / rect.height
       return { x: x * scaleX, y: y * scaleY }
     }
 
@@ -337,7 +319,7 @@ export default defineComponent({
       }
     })
 
-    return { canvasRef, previewRef, overlayStyle, handles, onOverlayPointerDown, cropActive, cropRect }
+    return { canvasRef, imageRef, previewRef, overlayStyle, previewStyle, handles, onOverlayPointerDown, cropActive, cropRect }
   }
 })
 </script>

@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useEditor } from '../store/useEditor'
 import { useEditorState } from './useEditor'
+import { useFilterHandlers } from './useFilterHandlers'
+import { DEFAULT_FILTERS } from './constants'
 
 describe('useEditorState composable', () => {
   beforeEach(() => {
@@ -49,6 +51,29 @@ describe('useEditorState composable', () => {
     state.syncStateFromStore()
 
     expect(state.displayImageUrl.value).toBe('data:image/png;base64,abc123')
+  })
+
+  it('only commits slider values after the interaction settles', () => {
+    vi.useFakeTimers()
+
+    const store = useEditor()
+    const filters = ref({ ...DEFAULT_FILTERS })
+    const handlers = useFilterHandlers(filters)
+
+    store.setOriginal('data:image/png;base64,abc123')
+
+    handlers.onBrightnessChange(120)
+    handlers.onBrightnessChange(130)
+    handlers.onBrightnessChange(140)
+
+    expect(store.history).toHaveLength(1)
+
+    vi.advanceTimersByTime(200)
+
+    expect(store.history).toHaveLength(2)
+    expect(store.current.brightness).toBe(140)
+
+    vi.useRealTimers()
   })
 
   it('restores the original image and defaults when resetting the editor state', async () => {

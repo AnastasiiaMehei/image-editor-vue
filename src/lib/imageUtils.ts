@@ -1,21 +1,17 @@
-export interface CropRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import type { CropRect, EditorHistoryEntry, FilterParams, ReplayOperation } from '../types/editor'
 
-export type FilterParams = {
-  brightness: number
-  contrast: number
-  saturation: number
-  grayscale: number
-  sepia: number
-  blur: number
-  invert: number
-  opacity: number
-  hueRotate: number
-  brightnessFilter: number
+export type { CropRect, FilterParams } from '../types/editor'
+
+export function getScaledCanvasSize(naturalWidth: number, naturalHeight: number, maxWidth: number, maxHeight: number) {
+  if (naturalWidth <= 0 || naturalHeight <= 0) {
+    return { width: 1, height: 1 }
+  }
+
+  const scale = Math.min(1, maxWidth / naturalWidth, maxHeight / naturalHeight)
+  return {
+    width: Math.max(1, Math.round(naturalWidth * scale)),
+    height: Math.max(1, Math.round(naturalHeight * scale))
+  }
 }
 
 export function createCroppedImageUrl(sourceDataUrl: string, cropRect: CropRect): Promise<string> {
@@ -74,31 +70,47 @@ const FILTER_KEYS = [
   'brightnessFilter'
 ] as const
 
-export function buildReplayOperations(history: Array<Record<string, any>>) {
-  const operations: Array<Record<string, any>> = []
+function isOperationEntry(entry: unknown): entry is EditorHistoryEntry {
+  return typeof entry === 'object' && entry !== null && 'type' in entry
+}
 
-  history.slice(1).forEach((entry, index) => {
+export function buildReplayOperations(history: Array<EditorHistoryEntry | Record<string, unknown>>): ReplayOperation[] {
+  return history.slice(1).flatMap((entry, index) => {
     const previous = history[index]
+
+    if (isOperationEntry(entry)) {
+      if (entry.type === 'filters' && Object.keys(entry.values).length > 0) {
+        return [{ type: 'filters', values: entry.values } as ReplayOperation]
+      }
+
+      if (entry.type === 'crop') {
+        return [{ type: 'crop', crop: entry.crop } as ReplayOperation]
+      }
+
+      return []
+    }
+
     const changedFilters = FILTER_KEYS.reduce<Record<string, number>>((acc, key) => {
       if (previous?.[key] !== entry?.[key]) {
-        acc[key] = entry[key]
+        acc[key] = entry[key] as number
       }
       return acc
     }, {})
 
+    const operations: ReplayOperation[] = []
     if (Object.keys(changedFilters).length > 0) {
       operations.push({ type: 'filters', values: changedFilters })
     }
 
     if (entry?.crop && (previous?.crop !== entry?.crop || previous?.imageDataUrl !== entry?.imageDataUrl)) {
-      operations.push({ type: 'crop', crop: entry.crop })
+      operations.push({ type: 'crop', crop: entry.crop as CropRect })
     }
-  })
 
-  return operations
+    return operations
+  })
 }
 
-export function buildEditDocument(meta: { name: string; width: number; height: number }, operations: any[]) {
+export function buildEditDocument(meta: { name: string; width: number; height: number }, operations: ReplayOperation[]) {
   return {
     version: '1',
     source: meta,

@@ -1,6 +1,6 @@
 import { computed, nextTick, ref } from 'vue'
 import { useEditor } from '../store/useEditor'
-import type { FilterParams, CropRect } from '../lib/imageUtils'
+import type { FilterParams, CropRect } from '../types/editor'
 import { DEFAULT_FILTERS } from './constants'
 import { getImageMetadata } from '../lib/imageUtils'
 

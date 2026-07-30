@@ -114,7 +114,7 @@ function handleClick(event: MouseEvent) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  // gap: 8px;
   padding: 10px 14px;
   border: 1px solid var(--button-border);
   background: var(--button-bg);
@@ -126,6 +126,7 @@ function handleClick(event: MouseEvent) {
   transition: all 0.2s ease;
   white-space: nowrap;
   text-decoration: none;
+  margin-left: 8px;
 
   &:hover:not(:disabled) {
     background: var(--button-hover-bg);

@@ -1,4 +1,4 @@
-import type { FilterParams } from '../lib/imageUtils'
+import type { FilterParams } from '../types/editor'
 
 /**
  * Default filter values used throughout the application

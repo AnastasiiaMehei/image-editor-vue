@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { buildEditDocument, buildReplayOperations, createCroppedImageUrl, getImageMetadata } from './imageUtils'
+import { buildEditDocument, buildReplayOperations, createCroppedImageUrl, getImageMetadata, getScaledCanvasSize } from './imageUtils'
 
 class MockCanvasContext {
   drawImage: ReturnType<typeof vi.fn> = vi.fn()
@@ -114,6 +114,12 @@ describe('imageUtils', () => {
       { type: 'filters', values: { brightness: 120, contrast: 90 } },
       { type: 'crop', crop: { x: 10, y: 20, width: 30, height: 40 } }
     ])
+  })
+
+  it('scales preview canvas dimensions to fit the visible area without exceeding source size', () => {
+    const size = getScaledCanvasSize(4000, 3000, 1200, 900)
+
+    expect(size).toEqual({ width: 1200, height: 900 })
   })
 
   it('creates a cropped image data URL from the source image', async () => {
